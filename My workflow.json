@@ -1,0 +1,161 @@
+{
+  "name": "My workflow",
+  "nodes": [
+    {
+      "parameters": {
+        "contactName": "={{ $json.name }}",
+        "additionalFields": {
+          "email": "={{ $json.email }}",
+          "phone": "={{ $json.phone }}"
+        }
+      },
+      "type": "n8n-nodes-base.odoo",
+      "typeVersion": 1,
+      "position": [
+        384,
+        -176
+      ],
+      "id": "370e608d-447c-425b-a6d4-51c9b54bf0b7",
+      "name": "Create a contact",
+      "credentials": {
+        "odooApi": {
+          "id": "0ZQK5cooU0MROnmg",
+          "name": "Odoo account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "updates": [
+          "message"
+        ],
+        "additionalFields": {}
+      },
+      "type": "n8n-nodes-base.telegramTrigger",
+      "typeVersion": 1.2,
+      "position": [
+        -416,
+        -368
+      ],
+      "id": "beb4ef8e-5050-46e2-a8f9-37c1a828a4f9",
+      "name": "Telegram Trigger",
+      "webhookId": "bd06dd9f-e268-44d9-91f3-9273bc71b277",
+      "credentials": {
+        "telegramApi": {
+          "id": "C5TFWydbJJlpkMjV",
+          "name": "Telegram account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.lmChatGoogleGemini",
+      "typeVersion": 1,
+      "position": [
+        -208,
+        -176
+      ],
+      "id": "cafdd790-8519-4233-8b03-0a3e6a2e45f7",
+      "name": "Google Gemini Chat Model",
+      "credentials": {
+        "googlePalmApi": {
+          "id": "8omqqkhdA4vQCTs9",
+          "name": "Google Gemini(PaLM) Api account"
+        }
+      }
+    },
+    {
+      "parameters": {
+        "promptType": "define",
+        "text": "=You are a data extraction agent.\n\nTask:\nExtract `name`, `phone`, and `email` from the given message.\nUse regex to find patterns:\n- Name → look for \"name:\", \"contact:\", \"my name is\", or capitalized words\n- Phone → look for \"phone:\", \"mobile:\", numbers like +123 456 789\n- Email → look for \"email:\", or anything matching username@domain.com\n\nRules:\n- Always return JSON in this exact format:\n{\n  \"name\": \"extracted_name\",\n  \"phone\": \"extracted_phone\",\n  \"email\": \"extracted_email\"\n}\n- If any field is missing, return it as an empty string (\"\").\n\nMessage: {{ $json.message.text }}",
+        "options": {}
+      },
+      "type": "@n8n/n8n-nodes-langchain.agent",
+      "typeVersion": 2.2,
+      "position": [
+        -128,
+        -400
+      ],
+      "id": "d2104335-1fc2-4368-b5b6-8a4979beb003",
+      "name": "AI Agent"
+    },
+    {
+      "parameters": {
+        "jsCode": "let raw = $json.output;\n\n// If the agent somehow returned the object already, keep it\nlet parsed = {};\nif (typeof raw === \"string\") {\n  try {\n    parsed = JSON.parse(raw);\n  } catch (e) {\n    // Sometimes the agent returns with extra code fences (```json ... ```)\n    raw = raw.replace(/```json|```/g, \"\").trim();\n    try {\n      parsed = JSON.parse(raw);\n    } catch (err) {\n      parsed = { name: \"\", phone: \"\", email: \"\" };\n    }\n  }\n} else if (typeof raw === \"object\" && raw !== null) {\n  parsed = raw;\n} else {\n  parsed = { name: \"\", phone: \"\", email: \"\" };\n}\n\n// Always return the three fields\nreturn {\n  name: parsed.name || \"\",\n  phone: parsed.phone || \"\",\n  email: parsed.email || \"\"\n};"
+      },
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [
+        192,
+        -384
+      ],
+      "id": "3a642400-c1df-4ca5-a8ea-aaf16ebcf49b",
+      "name": "Code"
+    }
+  ],
+  "pinData": {},
+  "connections": {
+    "Telegram Trigger": {
+      "main": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Google Gemini Chat Model": {
+      "ai_languageModel": [
+        [
+          {
+            "node": "AI Agent",
+            "type": "ai_languageModel",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "AI Agent": {
+      "main": [
+        [
+          {
+            "node": "Code",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Create a contact": {
+      "main": [
+        []
+      ]
+    },
+    "Code": {
+      "main": [
+        [
+          {
+            "node": "Create a contact",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  },
+  "versionId": "1bf33e9a-3ed2-441c-acad-9503217a19ff",
+  "meta": {
+    "templateCredsSetupCompleted": true,
+    "instanceId": "7835c71a4094d8e35fa9d5fd05afefd7e5bbe8659883652d00e41f62923a1d94"
+  },
+  "id": "OpgpR4H596OXuqbU",
+  "tags": []
+}
